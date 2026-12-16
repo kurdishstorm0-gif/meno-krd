@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="ckb" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>فرۆشگای پارچەی ئۆتۆمۆبێل</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+[hidden]{display:none!important}
+body{font-family:system-ui,"Noto Naskh Arabic",Tahoma,sans-serif;min-height:100vh;line-height:1.6;color:#0b2433;background:linear-gradient(135deg,#0e7490,#7dd3fc 45%,#cbd5e1) fixed}
+.glass{background:rgba(255,255,255,.55);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid #fff9;border-radius:20px;padding:14px;box-shadow:0 8px 30px #082f4926}
+.narrow{max-width:420px;margin:8vh auto;width:calc(100% - 28px)}
+h1{font-size:20px;text-align:center}h2{font-size:18px;margin-bottom:6px}
+input,textarea{width:100%;margin-top:10px;padding:11px 14px;border:1px solid #94a3b8;border-radius:12px;background:#fff;font:inherit;font-size:16px}
+button{border:0;border-radius:999px;background:#0b2433;color:#fff;font:inherit;font-weight:700;cursor:pointer;padding:10px 16px}
+form>button,.wide{width:100%;margin-top:10px}
+.alt{background:#fffc;color:#0b2433}
+#app{display:flex;gap:12px;padding:12px;max-width:1100px;margin:auto;align-items:flex-start}
+nav{width:210px;position:sticky;top:12px;display:flex;flex-direction:column;gap:6px}
+nav b{padding:6px 10px}
+nav button{background:none;color:#0b2433;text-align:start;border-radius:12px}
+nav button.on{background:#0b2433;color:#fff}
+main{flex:1;min-width:0;display:flex;flex-direction:column;gap:12px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
+.stats span{font-size:13px}.stats b{display:block;font-size:24px}
+.bars{display:flex;align-items:flex-end;gap:8px;height:130px;direction:ltr}
+.bars div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;font-size:11px}
+.bars i{width:100%;background:#0891b2;border-radius:6px 6px 0 0;min-height:2px}
+.item{background:#fffc;border-radius:14px;padding:10px 12px;margin-top:8px;overflow-wrap:anywhere;white-space:pre-line}
+.actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.actions button{padding:6px 12px;font-size:14px}
+.low{color:#b91c1c}
+summary{cursor:pointer;font-weight:700}
+#msg{position:fixed;bottom:80px;inset-inline:14px;margin:auto;max-width:420px;background:#0b2433;color:#fff;border-radius:12px;padding:10px;text-align:center;z-index:9}
+#msg:empty{display:none}
+@media(max-width:700px){
+  #app{display:block;padding-bottom:84px}
+  nav{position:fixed;top:auto;bottom:8px;inset-inline:8px;width:auto;flex-direction:row;z-index:5;background:#fffe;padding:6px}
+  nav b{display:none}nav button{flex:1;text-align:center;padding:8px 2px;font-size:13px}
+}
+</style>
+</head>
+<body>
+<section class="glass narrow" id="setup" hidden>
+  <h2>⚙️ ڕێکخستن (تەنها یەک جار)</h2>
+  <input id="adminEmail" type="email" dir="ltr" placeholder="جیمەیلی سوپەر ئەدمین">
+  <input id="url" dir="ltr" placeholder="Project URL">
+  <input id="anon" dir="ltr" placeholder="anon / publishable key">
+  <button type="button" class="alt wide" id="sql">کۆپیکردنی SQL بۆ Supabase</button>
+  <button type="button" class="wide" id="build">داگرتنی فایلی ئامادە</button>
+</section>
+
+<section class="glass narrow" id="login" hidden>
+  <h1 id="title">🚗 چوونەژوورەوە</h1>
+  <form id="loginForm">
+    <input id="user" dir="ltr" placeholder="ئیمەیڵ یان ژمارە مۆبایل" autocomplete="username" required>
+    <input id="pass" type="password" dir="ltr" placeholder="Password" autocomplete="current-password" required>
+    <button>چوونەژوورەوە</button>
+  </form>
+</section>
+
+<div id="app" hidden>
+  <nav class="glass" id="nav"></nav>
+  <main>
+    <div class="stats" id="stats"></div>
+
+    <section class="glass page" data-p="stores">
+      <details><summary>➕ دروستکردنی ئەکاونت و فرۆشگا</summary>
+        <form id="createForm">
+          <input id="newName" placeholder="ناوی ئەکاونت / فرۆشگا" required>
+          <input id="newUser" dir="ltr" placeholder="ئیمەیڵ یان ژمارە مۆبایل" autocomplete="off" required>
+          <input id="newPass" dir="ltr" placeholder="Password (لانیکەم ٦)" autocomplete="off" minlength="6" required>
+          <button>دروستکردن</button>
+        </form>
+      </details>
+    </section>
+    <section class="glass page" data-p="stores"><h2>فرۆشگاکان</h2><div id="stores"></div></section>
+
+    <section class="glass page" data-p="home"><h2>فرۆشتنی ٧ ڕۆژی ڕابردوو</h2><div class="bars" id="bars"></div></section>
+    <section class="glass page" data-p="home"><h2>⚠️ کەم ماوە</h2><div id="lowList"></div></section>
+
+    <section class="glass page" data-p="items">
+      <details id="itemBox"><summary>➕ زیادکردنی پارچە</summary>
+        <form id="itemForm">
+          <input id="iName" placeholder="ناوی پارچە" required>
+          <input id="iCar" placeholder="جۆری ئۆتۆمۆبێل">
+          <input id="iCode" dir="ltr" placeholder="ژمارەی پارچە">
+          <input id="iQty" type="number" min="0" step="1" placeholder="دانە" required>
+          <input id="iBuy" type="number" min="0" step="any" placeholder="نرخی کڕین (دینار)" required>
+          <input id="iSell" type="number" min="0" step="any" placeholder="نرخی فرۆشتن (دینار)" required>
+          <button>پاشەکەوت</button>
+        </form>
+      </details>
+    </section>
+    <section class="glass page" data-p="items"><h2>پارچەکان</h2><input id="search" placeholder="گەڕان..."><div id="items"></div></section>
+
+    <section class="glass page" data-p="sales"><h2>فرۆشتنەکان</h2><div id="sales"></div></section>
+  </main>
+</div>
+<p id="msg" role="status"></p>
+
+<script type="module">
+const CONFIG=null;
+const SOURCE='<!DOCTYPE html>\n'+document.documentElement.outerHTML;
+const $=id=>document.getElementById(id);
+let timer;
+function say(t){$('msg').textContent=t;clearTimeout(timer);timer=setTimeout(()=>$('msg').textContent='',5000)}
+const show=id=>['setup','login','app'].forEach(v=>$(v).hidden=v!==id);
+async function copy(t){try{await navigator.clipboard.writeText(t);say('کۆپی کرا ✓')}catch{prompt('کۆپی بکە:',t)}}
+function el(tag,text,cls){const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e}
+function btn(text,fn,cls){const b=el('button',text,cls);b.type='button';b.onclick=fn;return b}
+const money=n=>Number(n).toLocaleString('en-US')+' د.ع';
+
+function toEmail(v){
+  v=v.trim().toLowerCase();
+  if(v.includes('@'))return v;
+  const p=v.replace(/[\s-]/g,'').replace(/^\+?964/,'0');
+  return /^07\d{9}$/.test(p)?p+'@phone.mandub.app':'';
+}
+
+const sqlText=e=>`create table if not exists public.mandub_reps (
+  id uuid primary key references auth.users on delete cascade,
+  name text not null,
+  login text not null,
+  active boolean not null default true
+);
+alter table public.mandub_reps add column if not exists slug text unique default substr(md5(random()::text),1,10);
+create table if not exists public.mandub_items (
+  id bigint generated always as identity primary key,
+  owner uuid not null default auth.uid() references auth.users on delete cascade,
+  name text not null, car text default '', code text default '',
+  qty int not null default 0 check (qty >= 0),
+  buy numeric not null default 0, sell numeric not null default 0
+);
+create table if not exists public.mandub_sales (
+  id bigint generated always as identity primary key,
+  owner uuid not null default auth.uid() references auth.users on delete cascade,
+  name text not null, qty int not null, total numeric not null, profit numeric not null,
+  at timestamptz not null default now()
+);
+alter table public.mandub_reps enable row level security;
+alter table public.mandub_items enable row level security;
+alter table public.mandub_sales enable row level security;
+grant select, insert, update on public.mandub_reps to authenticated;
+grant select, insert, update, delete on public.mandub_items to authenticated;
+grant select, insert on public.mandub_sales to authenticated;
+
+create or replace function public.mandub_active() returns boolean
+language sql stable security definer set search_path = public as
+$$ select exists(select 1 from mandub_reps where id = auth.uid() and active) $$;
+
+create or replace function public.mandub_store_name(s text) returns text
+language sql stable security definer set search_path = public as
+$$ select name from mandub_reps where slug = s and active $$;
+grant execute on function public.mandub_store_name(text) to anon, authenticated;
+
+drop policy if exists "read" on public.mandub_reps;
+drop policy if exists "admin insert" on public.mandub_reps;
+drop policy if exists "admin update" on public.mandub_reps;
+drop policy if exists "own items" on public.mandub_items;
+drop policy if exists "own sales" on public.mandub_sales;
+create policy "read" on public.mandub_reps for select to authenticated
+  using (auth.uid() = id or auth.jwt()->>'email' = '${e}');
+create policy "admin insert" on public.mandub_reps for insert to authenticated
+  with check (auth.jwt()->>'email' = '${e}');
+create policy "admin update" on public.mandub_reps for update to authenticated
+  using (auth.jwt()->>'email' = '${e}') with check (auth.jwt()->>'email' = '${e}');
+create policy "own items" on public.mandub_items for all to authenticated
+  using (owner = auth.uid() and public.mandub_active())
+  with check (owner = auth.uid() and public.mandub_active());
+create policy "own sales" on public.mandub_sales for all to authenticated
+  using (owner = auth.uid() and public.mandub_active())
+  with check (owner = auth.uid() and public.mandub_active());
+
+create or replace function public.mandub_sell(item bigint, n int) returns void
+language plpgsql set search_path = public as $$
+declare r mandub_items;
+begin
+  if n < 1 then raise exception 'bad quantity'; end if;
+  update mandub_items set qty = qty - n where id = item and qty >= n returning * into r;
+  if not found then raise exception 'not enough stock'; end if;
+  insert into mandub_sales(name, qty, total, profit) values (r.name, n, r.sell * n, (r.sell - r.buy) * n);
+end $$;
+grant execute on function public.mandub_sell(bigint, int) to authenticated;
+
+create extension if not exists pgcrypto with schema extensions;
+create or replace function public.mandub_set_password(target uuid, pw text) returns void
+language plpgsql security definer set search_path = public, extensions as $$
+begin
+  if coalesce(auth.jwt()->>'email','') <> '${e}' then raise exception 'not allowed'; end if;
+  if length(pw) < 6 or not exists(select 1 from mandub_reps where id = target) then raise exception 'bad request'; end if;
+  update auth.users set encrypted_password = crypt(pw, gen_salt('bf')) where id = target;
+end $$;
+create or replace function public.mandub_delete(target uuid) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if coalesce(auth.jwt()->>'email','') <> '${e}' then raise exception 'not allowed'; end if;
+  if not exists(select 1 from mandub_reps where id = target) then raise exception 'bad request'; end if;
+  delete from auth.users where id = target;
+end $$;
+revoke execute on function public.mandub_set_password(uuid, text), public.mandub_delete(uuid) from public, anon;
+grant execute on function public.mandub_set_password(uuid, text), public.mandub_delete(uuid) to authenticated;`;
+
+function setup(){
+  show('setup');
+  const email=()=>{const e=$('adminEmail').value.trim().toLowerCase();if(!/^[^\s@'"<>\\$`]+@[^\s@'"<>\\$`]+\.[a-z]+$/.test(e)){say('جیمەیلی ئەدمین بنووسە');return ''}return e};
+  $('sql').onclick=()=>{const e=email();if(e)copy(sqlText(e))};
+  $('build').onclick=()=>{
+    const e=email();if(!e)return;
+    const url=$('url').value.trim().replace(/\/+$/,''),key=$('anon').value.trim();
+    if(!/^https:\/\/[\w-]+\.supabase\.co$/.test(url))return say('Project URL دروست نییە');
+    let role='';try{role=JSON.parse(atob(key.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'))).role}catch{}
+    if(key.startsWith('sb_secret_')||role==='service_role')return say('⛔ ئەمە کلیلی نهێنییە! تەنها anon یان publishable بنووسە');
+    if(!key.startsWith('sb_publishable_')&&role!=='anon')return say('کلیلەکە دروست نییە');
+    const html=SOURCE.replace(/const CONFIG=[^\n]*;/,()=>'const CONFIG='+JSON.stringify({adminEmail:e,url,key})+';');
+    const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([html],{type:'text/html'}));a.download='index.html';a.click();
+    say('داگیرا. ئەم فایلە نوێیە لەسەر Vercel دابنێ');
+  };
+}
+
+async function start(){
+  const {createClient}=await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm');
+  const db=createClient(CONFIG.url,CONFIG.key);
+  const maker=createClient(CONFIG.url,CONFIG.key,{auth:{persistSession:false,autoRefreshToken:false,storageKey:'maker'}});
+  const slug=new URLSearchParams(location.search).get('s');
+  const linkOf=s=>location.origin+location.pathname+'?s='+s;
+  let items=[],sales=[],reps=[],current,isAdmin=false;
+
+  if(slug)db.rpc('mandub_store_name',{s:slug}).then(({data})=>{$('title').textContent=data?'🏪 '+data:'⛔ ئەم فرۆشگایە بەردەست نییە'});
+
+  function page(p){
+    document.querySelectorAll('.page').forEach(x=>x.hidden=x.dataset.p!==p);
+    document.querySelectorAll('nav button[data-p]').forEach(x=>x.classList.toggle('on',x.dataset.p===p));
+    $('stats').hidden=!(p==='home'||p==='stores');
+  }
+  function menu(title,pages){
+    const n=$('nav');n.textContent='';n.append(el('b',title));
+    pages.forEach(([p,t])=>{const b=btn(t,()=>page(p));b.dataset.p=p;n.append(b)});
+    n.append(btn('🚪 دەرچوون',()=>db.auth.signOut()));
+    page(pages[0][0]);
+  }
+  function stats(list){
+    $('stats').textContent='';
+    list.forEach(([label,value])=>{const c=el('div',null,'glass');c.append(el('span',label),el('b',value));$('stats').append(c)});
+  }
+
+  // ===== سوپەر ئەدمین =====
+  async function loadStores(){
+    const {data,error}=await db.from('mandub_reps').select('*').order('name');
+    if(error)return say('خشتەکە نەخوێندرایەوە، SQL ـەکە بپشکنە');
+    reps=data;
+    const on=reps.filter(r=>r.active).length;
+    stats([['هەموو فرۆشگاکان',reps.length],['✅ چالاک',on],['⛔ ڕاگیراو',reps.length-on]]);
+    const box=$('stores');box.textContent='';
+    reps.forEach(r=>{
+      const d=el('div',`🏪 ${r.name} — ${r.active?'✅ چالاک':'⛔ ڕاگیراو'}\n${r.login}\n`,'item');
+      const link=el('bdi',linkOf(r.slug));link.dir='ltr';
+      const a=el('div',null,'actions');
+      a.append(btn('کۆپیکردنی لینک',()=>copy(linkOf(r.slug))),btn(r.active?'ڕاگرتن':'چالاککردن',async()=>{
+        const res=await db.from('mandub_reps').update({active:!r.active}).eq('id',r.id);
+        if(res.error)return say('نەکرا');loadStores();
+      },'alt'),btn('گۆڕینی پاسۆرد',async()=>{
+        const pw=prompt('پاسۆردی نوێ (لانیکەم ٦) بۆ '+r.name);
+        if(pw===null)return;
+        const res=await db.rpc('mandub_set_password',{target:r.id,pw});
+        say(res.error?'نەگۆڕدرا':'پاسۆرد گۆڕدرا ✓');
+      },'alt'),btn('سڕینەوە',async()=>{
+        if(!confirm(r.name+' و هەموو زانیارییەکانی بە یەکجاری بسڕدرێنەوە؟'))return;
+        const res=await db.rpc('mandub_delete',{target:r.id});
+        if(res.error)return say('نەسڕایەوە');loadStores();
+      },'alt'));
+      d.append(link,a);box.append(d);
+    });
+  }
+
+  // ===== فرۆشگای مەندووب =====
+  async function loadStore(){
+    const [i,s]=await Promise.all([db.from('mandub_items').select('*').order('name'),db.from('mandub_sales').select('*').order('at',{ascending:false}).limit(1000)]);
+    if(i.error||s.error)return say('زانیارییەکان نەخوێندرانەوە');
+    items=i.data;sales=s.data;render();
+  }
+  function render(){
+    const today=new Date().toDateString(),mine=sales.filter(s=>new Date(s.at).toDateString()===today);
+    const sum=(a,f)=>a.reduce((t,x)=>t+f(x),0);
+    stats([['جۆری پارچە',items.length],['بەهای کۆگا',money(sum(items,x=>x.qty*x.buy))],['فرۆشتنی ئەمڕۆ',money(sum(mine,x=>+x.total))],['قازانجی ئەمڕۆ',money(sum(mine,x=>+x.profit))]]);
+    const days=[...Array(7)].map((_,k)=>{const d=new Date();d.setDate(d.getDate()-6+k);return {d,v:sum(sales.filter(s=>new Date(s.at).toDateString()===d.toDateString()),x=>+x.total)}});
+    const max=Math.max(1,...days.map(x=>x.v));
+    $('bars').textContent='';
+    days.forEach(x=>{const c=el('div'),bar=el('i');bar.style.height=(x.v/max*85)+'%';c.title=money(x.v);c.append(bar,el('span',x.d.getDate()+'/'+(x.d.getMonth()+1)));$('bars').append(c)});
+    const low=items.filter(x=>x.qty<=3);
+    $('lowList').textContent='';
+    if(!low.length)$('lowList').textContent='هیچ شتێک کەم نییە';
+    low.forEach(x=>$('lowList').append(el('div',`${x.name} — ${x.qty} دانە`,'item low')));
+    renderItems();
+    $('sales').textContent='';
+    if(!sales.length)$('sales').textContent='هێشتا هیچ نەفرۆشراوە';
+    sales.slice(0,100).forEach(s=>$('sales').append(el('div',`${s.name} × ${s.qty}\n${money(s.total)} — ${new Date(s.at).toLocaleString('en-GB')}`,'item')));
+  }
+  let editing=null;
+  const fields={name:'iName',car:'iCar',code:'iCode',qty:'iQty',buy:'iBuy',sell:'iSell'};
+  function renderItems(){
+    const q=$('search').value.trim().toLowerCase(),box=$('items');box.textContent='';
+    const list=items.filter(x=>(x.name+x.car+x.code).toLowerCase().includes(q));
+    if(!list.length)box.textContent='هیچ پارچەیەک نییە';
+    list.forEach(x=>{
+      const d=el('div',`${x.name}${x.car?' — '+x.car:''}${x.code?' ('+x.code+')':''}\n${x.qty} دانە · ${money(x.sell)}`,'item'+(x.qty<=3?' low':''));
+      const a=el('div',null,'actions');
+      a.append(btn('فرۆشتن',async()=>{
+        const n=Number(prompt('چەند دانە؟','1'));
+        if(!Number.isInteger(n)||n<1)return;
+        const r=await db.rpc('mandub_sell',{item:x.id,n});
+        if(r.error)return say('نەفرۆشرا، دانەی پێویست نییە؟');
+        say('فرۆشرا ✓');loadStore();
+      }),btn('دەستکاری',()=>{
+        editing=x.id;for(const k in fields)$(fields[k]).value=x[k];
+        $('itemBox').open=true;$('itemBox').scrollIntoView();
+      },'alt'),btn('سڕینەوە',async()=>{
+        if(!confirm('بسڕدرێتەوە؟ '+x.name))return;
+        const r=await db.from('mandub_items').delete().eq('id',x.id);
+        if(r.error)return say('نەکرا');loadStore();
+      },'alt'));
+      d.append(a);box.append(d);
+    });
+  }
+  $('search').oninput=renderItems;
+  $('itemForm').onsubmit=async e=>{
+    e.preventDefault();
+    const row={};for(const k in fields)row[k]=$(fields[k]).value.trim();
+    for(const k of ['qty','buy','sell'])row[k]=Number(row[k]);
+    const r=editing?await db.from('mandub_items').update(row).eq('id',editing):await db.from('mandub_items').insert(row);
+    if(r.error)return say('پاشەکەوت نەکرا');
+    editing=null;e.target.reset();$('itemBox').open=false;say('پاشەکەوت کرا ✓');loadStore();
+  };
+
+  // ===== چوونەژوورەوە =====
+  async function enter(me){
+    if((me?.id||null)===current)return;
+    current=me?.id||null;
+    if(!me){items=[];sales=[];editing=null;$('itemForm').reset();return show('login')}
+    isAdmin=me.email===CONFIG.adminEmail;
+    if(isAdmin){show('app');menu('🛡️ سوپەر ئەدمین',[['stores','🏪 فرۆشگاکان']]);return loadStores()}
+    const {data,error}=await db.from('mandub_reps').select('*').eq('id',me.id).maybeSingle();
+    if(error){current=undefined;show('login');return say('هەڵە لە خوێندنەوەی زانیاری')}
+    if(!data||!data.active){say('ئەم ئەکاونتە ڕاگیراوە یان ڕێگەی پێنەدراوە');return db.auth.signOut()}
+    if(slug&&slug!==data.slug){say('ئەم ئەکاونتە هی ئەم فرۆشگایە نییە');return db.auth.signOut()}
+    history.replaceState(null,'',linkOf(data.slug));
+    show('app');menu('🏪 '+data.name,[['home','📊 سەرەکی'],['items','🔧 پارچەکان'],['sales','💰 فرۆشتن']]);
+    loadStore();
+  }
+  db.auth.onAuthStateChange((_,session)=>setTimeout(()=>enter(session?.user),0));
+
+  $('loginForm').onsubmit=async e=>{
+    e.preventDefault();
+    const email=toEmail($('user').value);
+    if(!email)return say('ئیمەیڵ یان ژمارەکە دروست نییە');
+    const {error}=await db.auth.signInWithPassword({email,password:$('pass').value});
+    if(error)return say('زانیارییەکان هەڵەن یان ئینتەرنێت نییە');
+    e.target.reset();
+  };
+  $('createForm').onsubmit=async e=>{
+    e.preventDefault();
+    const name=$('newName').value.trim(),email=toEmail($('newUser').value),password=$('newPass').value;
+    if(!email||email===CONFIG.adminEmail)return say('ئیمەیڵ یان ژمارەکە دروست نییە');
+    const {data,error}=await maker.auth.signUp({email,password});
+    if(error)return say('دروست نەکرا: '+error.message);
+    const r=await db.from('mandub_reps').insert({id:data.user.id,name,login:email.replace('@phone.mandub.app','')});
+    await maker.auth.signOut({scope:'local'});
+    if(r.error)return say('تۆمار نەکرا: '+r.error.message);
+    e.target.reset();say('ئەکاونت و فرۆشگا دروستکرا ✓');loadStores();
+  };
+}
+if(CONFIG)start().catch(()=>{show('login');say('پەیوەندی نەکرا، ئینتەرنێتەکەت بپشکنە')});else setup();
+</script>
+</body>
+</html>
